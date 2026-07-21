@@ -1,0 +1,36 @@
+{
+	"name": "obsidian-mdc",
+	"version": "0.1.0",
+	"description": "Enhance Markdown code blocks for Obsidian.",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"typecheck": "tsc -noEmit -skipLibCheck",
+		"test:parser": "npx tsx scripts/verify-parser.mjs"
+	},
+	"keywords": [
+		"obsidian",
+		"plugin",
+		"markdown",
+		"code-block",
+		"comark",
+		"mdc"
+	],
+	"author": "vczhan",
+	"license": "MIT",
+	"packageManager": "pnpm@10.33.3",
+	"devDependencies": {
+		"@codemirror/language": "^6.12.4",
+		"@codemirror/state": "^6.7.1",
+		"@codemirror/view": "^6.43.6",
+		"@lezer/common": "^1.5.2",
+		"@types/node": "^20.11.0",
+		"builtin-modules": "^3.3.0",
+		"esbuild": "0.25.5",
+		"obsidian": "latest",
+		"tsx": "^4.23.16",
+		"typescript": "^5.8.3"
+	}
+}

@@ -1,0 +1,1037 @@
+/*
+ * Obsidian MDC — comark-style code block enhancements
+ * Namespace prefix: .omdc-
+ *
+ * Visual language follows Nuxt UI v4's prose components (github.com/nuxt/ui,
+ * src/theme/prose/*.ts): bordered rounded cards, chrome strips in the page
+ * background colour, rounded "elevated" pills for active states, neutral
+ * highlight bands, and a left guide line for tree children.
+ *
+ * Colours follow Nuxt UI's semantic tokens:  bg-default → --background-primary,
+ * bg-muted → --omdc-code-bg (pinned below, per base theme), bg-elevated →
+ * --background-secondary, border-default → --background-modifier-border,
+ * primary → --interactive-accent.
+ *
+ * Obsidian's own styles this builds on (obsidian 1.15 app.css):
+ *   .markdown-rendered pre  → padding 12px 16px, background var(--code-background),
+ *                             border-radius var(--code-radius), min-height 38px
+ *   button:not(.clickable-icon) → grey background + inset shadow; every rule below
+ *                             that styles one of our <button>s is scoped with two
+ *                             classes so it outranks that rule.
+ */
+
+/* ════════════════════════════════════════════════════════════════════
+ * Code surface — Nuxt UI's bg-muted, pinned per base theme.
+ *
+ * These two lines are the only hardcoded colours in this file; every other
+ * surface follows the theme's variables. Delete or override them (a CSS
+ * snippet wins over this file) to fall back to the theme's own
+ * --code-background.
+ * ════════════════════════════════════════════════════════════════════ */
+body {
+  --omdc-code-bg: oklch(0.984 0.003 247.858); /* Nuxt UI bg-muted, light */
+}
+.theme-dark {
+  --omdc-code-bg: oklch(1 0.05 281 / 0.05); /* Nuxt UI bg-muted, dark */
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Buttons — neutralise Obsidian's global button chrome.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-header .omdc-copy-button,
+.omdc-code-group .omdc-tab,
+.omdc-tree .omdc-tree-item,
+.omdc-tree .omdc-tree-folder {
+  background-color: transparent;
+  box-shadow: none;
+  border: none;
+  height: auto;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  font-weight: var(--font-normal);
+  cursor: pointer;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Base: a single enhanced code block — Nuxt UI's <ProsePre>.
+ * A bordered rounded card; the header strip uses the page background
+ * (Nuxt UI: `border border-muted bg-default rounded-t-md`), the code area
+ * keeps Obsidian's code background.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-code-block.omdc-code-block {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  /* The code surface, composited opaque: some themes (Velocity) define
+	 * --code-background as a translucent tint (a few % of white/black). Used
+	 * directly it would blend with whatever is behind the note — the desktop,
+	 * when window translucency is on. Painting it as a layer over the page
+	 * colour keeps the theme's tint and makes the surface solid in both
+	 * modes. Themes with an opaque --code-background render identically. */
+  background-color: var(--background-primary);
+  background-image: linear-gradient(var(--omdc-code-bg), var(--omdc-code-bg));
+}
+
+/* Vertical padding moves to the <code>; horizontal padding to the lines,
+ * so highlighted lines stretch from edge to edge of the block. The doubled
+ * class outranks Obsidian's `.markdown-rendered pre code { padding: 0 }`. */
+.omdc-code-block.omdc-code-block > code {
+  display: block;
+  padding: var(--size-4-3) 0;
+}
+
+/* Header bar — holds filename label (left) and copy button (right). */
+.omdc-code-block > .omdc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  padding: var(--size-2-3) var(--size-4-3);
+  background-color: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: calc(var(--radius-m) - 1px) calc(var(--radius-m) - 1px) 0 0;
+  /* The filename, and its icon (1em), are 16px — larger than the surrounding
+	 * chrome (tabs, tree rows keep --font-ui-small). */
+  font-size: 16px;
+  min-height: 1.6em;
+}
+
+/* Filename label. Its own font-size, not the header's: in Live Preview the
+ * header widget has no .omdc-code-block around it and relies on this alone. */
+.omdc-filename {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--text-normal);
+  font-size: 16px;
+  font-weight: var(--font-medium);
+  min-width: 0;
+}
+
+.omdc-filename-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omdc-file-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Copy button — quiet until the block is hovered (Nuxt UI: lg:opacity-0,
+ * group-hover:opacity-100).
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-header .omdc-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8em;
+  height: 1.8em;
+  padding: 0;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.omdc-code-block:hover .omdc-copy-button,
+.omdc-header:hover .omdc-copy-button,
+.omdc-copy-button:focus-visible {
+  opacity: 1;
+}
+
+.omdc-header .omdc-copy-button:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.omdc-header .omdc-copy-button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.omdc-copy-button svg {
+  width: 1em;
+  height: 1em;
+}
+
+.omdc-header .omdc-copy-button.omdc-copy-button--ok {
+  color: var(--color-green);
+  opacity: 1;
+}
+
+/* Obsidian adds its own copy button (lucide icon, click → check + success
+ * colour) to every <pre> — ghost-styled, pinned top-right (`top: 0;
+ * inset-inline-end: 0; margin: 6px`). It is the one copy button on enhanced
+ * blocks: over the header strip when there is one, over the code otherwise.
+ * Reading View renders no button of its own (Live Preview, which has no
+ * native button, keeps the header's). Only shape and icon tuning here. */
+/* Obsidian pins it with top:0 + margin:6px (another of its rules raises top
+ * to 6px); the doubled class wins that back and the tighter top margin keeps
+ * the button vertically inside the ~30px header strip instead of hanging
+ * below it. */
+.omdc-code-block.omdc-code-block > .copy-code-button {
+  border-radius: var(--radius-s);
+  top: 0;
+  margin: var(--size-2-1) var(--size-2-2);
+  transition: background-color 120ms ease;
+}
+
+.omdc-code-block > .copy-code-button svg {
+  width: var(--size-4-4);
+  height: var(--size-4-4);
+}
+
+/* In Live Preview the header widget keeps the plugin's own copy button
+ * (.omdc-copy-button below). A header without a filename label would place
+ * it at the flex start — pin it to the right instead. */
+.omdc-header:not(:has(.omdc-filename)) {
+  justify-content: flex-end;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Line wrapping, highlighting, line numbers, diff
+ *
+ * Nuxt UI styles a highlighted line as a neutral band spanning the full
+ * block width (`**:[.line.highlight]:-mx-4 **:[.line.highlight]:px-4
+ * **:[.line.highlight]:bg-accented/50`) — no accent bar. Diff and
+ * error/warning keep their colours.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-line {
+  position: relative;
+  display: block;
+  padding: 0 var(--size-4-4);
+  line-height: var(--line-height-normal);
+  /* A blank source line is an empty element — or one holding only a token
+	 * the line markers emptied. Without content it would have no line box and
+	 * the line would collapse. One line-height is the minimum either way, and
+	 * unlike a zero-width space in the text, nothing that gets copied. */
+  min-height: 1lh;
+}
+
+/* The same for an empty line where the `lh` unit is unknown. Generated content
+ * is not part of the text: it is neither selected nor copied. */
+.omdc-line:empty::before {
+  content: '\200B';
+}
+
+/* Highlighted line (info-string {1,3-5} or // [!code highlight]) — neutral
+ * band, Nuxt UI's bg-accented/50. */
+.omdc-line-highlighted {
+  background-color: color-mix(
+    in srgb,
+    var(--background-modifier-border) 55%,
+    transparent
+  );
+}
+
+/* Line numbers: a gutter exactly as wide as the largest number. The renderer
+ * sets --omdc-gutter-digits per block (1ch per digit), so a short block does
+ * not carry a column that is mostly empty. The border is the gutter divider. */
+.omdc-line-number {
+  display: inline-block;
+  min-width: calc(var(--omdc-gutter-digits, 2) * 1ch);
+  padding-right: 0.75em;
+  margin-right: 1.75em;
+  text-align: right;
+  border-right: 1px solid var(--background-modifier-border);
+  color: var(--text-faint);
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Diff (VitePress // [!code --] / [!code ++], and language=diff +/-) */
+.omdc-diff-add {
+  background-color: rgba(46, 160, 67, 0.16);
+}
+
+.omdc-diff-del {
+  background-color: rgba(248, 81, 73, 0.16);
+}
+
+/* The +/- at the head of a line marked `// [!code --]` / `// [!code ++]`.
+ * With line numbers on it is absolutely positioned in the widened gap between
+ * the divider and the code — taking no space, so a diff line's code stays
+ * aligned with every other line (`diff` code keeps its own sign and gets no
+ * element). Without line numbers there is no gap to sit in: the sign stays
+ * in flow and indents its line. */
+.omdc-diff-sign {
+  position: absolute;
+  display: inline-block;
+  width: 1em;
+  font-weight: 500;
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.omdc-gutter-on .omdc-diff-sign {
+  position: absolute;
+  left: calc(
+    var(--size-4-4) + var(--omdc-gutter-digits, 2) * 1ch + 0.75em + 1px + 0.3em
+  );
+  top: 0;
+  margin-right: 0;
+}
+
+.omdc-diff-add > .omdc-diff-sign {
+  color: #2ea043;
+}
+
+.omdc-diff-del > .omdc-diff-sign {
+  color: #f85149;
+}
+
+.theme-dark .omdc-diff-add {
+  background-color: rgba(46, 160, 67, 0.22);
+}
+.theme-dark .omdc-diff-del {
+  background-color: rgba(248, 81, 73, 0.22);
+}
+
+/* VitePress line markers: error / warning / focus-dim */
+.omdc-line-error {
+  background-color: rgba(248, 81, 73, 0.2);
+}
+
+.omdc-line-warning {
+  background-color: rgba(245, 158, 11, 0.2);
+}
+
+.theme-dark .omdc-line-error {
+  background-color: rgba(248, 81, 73, 0.26);
+}
+.theme-dark .omdc-line-warning {
+  background-color: rgba(245, 158, 11, 0.26);
+}
+
+/* Focus mode: dim every non-focused line. No `will-change` here — it would
+ * make every dimmed line a compositor layer of its own, hundreds in a long
+ * block, each holding GPU memory for as long as the block is on screen. */
+.omdc-line-dimmed {
+  filter: blur(0.095rem);
+  opacity: 0.7;
+  transition:
+    filter 0.35s,
+    opacity 0.35s;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Shared container chrome
+ *
+ * Bordered rounded cards; chrome strips (tab bar, sidebar, headers) use the
+ * page background (Nuxt UI's bg-default), code areas the code background.
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* Inside a widget, code blocks sit flush: no margin, no border, no radius —
+ * the widget's own border frames them. (Member blocks always carry the
+ * omdc-code-block class; the extra class outranks `.markdown-rendered pre`.)
+ * CodeCollapse is not here: its member blocks keep their own card chrome. */
+.omdc-panel > pre.omdc-code-block,
+.omdc-tree-panel > pre.omdc-code-block {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: none; /* the widget provides the composite surface */
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * CodeGroup — tabs (Nuxt UI's <ProseCodeGroup>)
+ * Tab bar in the page background; the active tab is a rounded elevated
+ * pill that slides under it (.omdc-tab-indicator, positioned by JS).
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-code-group {
+  margin: 1.25em 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background-color: var(--background-primary);
+  background-image: linear-gradient(var(--omdc-code-bg), var(--omdc-code-bg));
+}
+
+.omdc-tab-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--size-2-1);
+  padding: var(--size-2-2);
+  background-color: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+/* The sliding active-tab pill (Nuxt UI's TabsIndicator). */
+.omdc-tab-indicator {
+  position: absolute;
+  top: var(--size-2-2);
+  bottom: var(--size-2-2);
+  left: 0;
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-s);
+  transition:
+    transform 200ms ease-out,
+    width 200ms ease-out;
+}
+
+.omdc-code-group .omdc-tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  /* 6px — the old 4px (--size-2-2 / --size-4-1, both 4px) plus 2px. */
+  padding: var(--size-2-3);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  /* Fixed 16px, not --font-ui-medium (15px): the label and the 1em icon both
+	 * read at body-text size. */
+  font-size: 16px;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.omdc-code-group .omdc-tab:hover {
+  color: var(--text-normal);
+}
+
+.omdc-code-group .omdc-tab--active {
+  color: var(--text-normal);
+  font-weight: var(--font-medium);
+}
+
+.omdc-tab-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.omdc-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omdc-panels {
+  position: relative;
+}
+
+.omdc-panel {
+  display: none;
+}
+
+.omdc-panel--active {
+  display: block;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * CodeTree — file tree + code view (Nuxt UI's <ProseCodeTree>)
+ * Sidebar in the page background with pill rows; children lists carry a
+ * left guide line (Nuxt UI's `ms-4.5 border-s border-default`); the widget
+ * is height-capped and both panes scroll inside.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-code-tree {
+  /* Height cap: the widget never grows past this; both panes scroll inside.
+	   Override per-note or with a CSS snippet:
+	   `.omdc-code-tree { --omdc-max-height: 600px; }`
+	   (Nuxt UI uses a fixed h-[450px] on desktop; a cap keeps short trees short.) */
+  --omdc-max-height: 450px;
+  display: flex;
+  margin: 1.25em 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  background-color: var(--background-primary);
+  background-image: linear-gradient(var(--omdc-code-bg), var(--omdc-code-bg));
+  max-height: var(--omdc-max-height);
+  min-height: 8em;
+}
+
+.omdc-tree {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: 33.333%;
+  min-width: 12em;
+  max-width: 20em;
+  background-color: var(--background-primary);
+  border-right: 1px solid var(--background-modifier-border);
+  padding: var(--size-2-2);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.omdc-tree-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  width: auto;
+  padding: var(--size-2-2) var(--size-2-3);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  /* 16px, like the tabs, filename headers and the collapse trigger — the
+	 * tree sidebar is primary chrome, not small print. Icons are 1em and
+	 * scale with it. */
+  font-size: 16px;
+  font-weight: var(--font-medium);
+  user-select: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.omdc-tree-folder:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Chevron indicator for collapse state (trailing, like Nuxt UI). */
+.omdc-tree-folder-chevron {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-faint);
+  transition: transform 150ms ease;
+}
+
+.omdc-tree-folder--collapsed .omdc-tree-folder-chevron {
+  transform: rotate(-90deg);
+}
+
+.omdc-tree-folder-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omdc-tree-folder-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* Children of a folder: indented behind a left guide line. It is a flex
+ * column so nested rows stretch to the full width (the active-row pill must
+ * cover the whole row, not just the label). */
+.omdc-tree-children {
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--size-4-3);
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.omdc-tree .omdc-tree-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4em;
+  width: auto;
+  padding: var(--size-2-2) var(--size-2-3);
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  color: var(--text-muted);
+  /* 16px, matching the folder rows above. */
+  font-size: 16px;
+  text-align: left;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.omdc-tree .omdc-tree-item:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.omdc-tree .omdc-tree-item--active,
+.omdc-tree .omdc-tree-item--active:hover {
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+}
+
+.omdc-tree-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+
+.omdc-tree-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omdc-tree-view {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+.omdc-tree-panel {
+  display: none;
+}
+
+.omdc-tree-panel--active {
+  display: block;
+}
+
+/* The code pane starts at the divider, so its header's top-left corner is an
+ * interior corner — square, unlike the standalone block's rounded card top. */
+.omdc-tree-panel > pre.omdc-code-block > .omdc-header {
+  border-top-left-radius: 0;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * CodeCollapse — collapsible code preview (Nuxt UI's <ProseCodeCollapse>,
+ * src/theme/prose/code-collapse.ts).
+ *
+ * The member blocks render as normal cards inside a muted wrapper
+ * (`relative my-5 bg-muted [&>div]:my-0`); a floating footer carries the
+ * toggle. Collapsed, the wrapper clips the blocks to a preview window and
+ * the footer closes the cut edge with a fade-out behind the button
+ * (`max-h-[200px] overflow-hidden` + `border border-t-0 border-muted
+ * bg-linear-to-t from-muted`); expanded, the blocks show in full — each
+ * scrolling past 80vh internally (`[&_pre]:max-h-[80vh] [&_pre]:pb-12`) —
+ * and the footer goes transparent.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-code-collapse {
+  position: relative;
+  margin: 1.25em 0; /* my-5 */
+  border-radius: var(--radius-m);
+  /* bg-muted, composited opaque (see .omdc-code-block). */
+  background-color: var(--background-primary);
+  background-image: linear-gradient(var(--omdc-code-bg), var(--omdc-code-bg));
+}
+
+/* Collapsed: the card is cut to a preview window; the footer below closes
+ * the clipped edge and fades the last visible lines out. */
+.omdc-code-collapse:not(.omdc-code-collapse--expanded) {
+  max-height: 200px;
+  overflow: hidden;
+}
+
+/* Member blocks keep their own card chrome (Nuxt keeps ProsePre's border);
+ * only the standalone margin goes ([&>div]:my-0). */
+.omdc-collapse-body > pre.omdc-code-block {
+  margin: 0;
+}
+
+/* Expanded: a very long block scrolls inside itself ([&_pre]:max-h-[80vh]).
+ * Collapsed: no inner scrollbar within the clipped window
+ * ([&_pre]:overflow-hidden). */
+.omdc-code-collapse--expanded .omdc-collapse-body > pre.omdc-code-block {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.omdc-code-collapse:not(.omdc-code-collapse--expanded)
+  .omdc-collapse-body
+  > pre.omdc-code-block {
+  overflow: hidden;
+}
+
+/* pb-12 — the code clears the floating footer's button. */
+.omdc-collapse-body > pre.omdc-code-block > code {
+  padding-bottom: 48px;
+}
+
+/* Footer — the h-16 bar the toggle rides in (absolute, bottom, centered). */
+.omdc-collapse-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 0 calc(var(--radius-m) - 1px) calc(var(--radius-m) - 1px);
+}
+
+.omdc-code-collapse:not(.omdc-code-collapse--expanded) .omdc-collapse-footer {
+  border: 1px solid var(--background-modifier-border);
+  border-top: 0;
+  /* bg-linear-to-t from-muted — the clipped code melts into the surface. */
+  background-image: linear-gradient(to top, var(--omdc-code-bg), transparent);
+}
+
+/* Toggle — Button neutral outline: bg-default, border-muted, elevated on
+ * hover. Doubled scoping outranks Obsidian's global button chrome. Sized to
+ * the widget's main chrome (16px, like the tabs and filename headers), not
+ * Obsidian's small button text. */
+.omdc-code-collapse .omdc-collapse-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px; /* gap-1.5 */
+  height: auto;
+  min-height: 0;
+  padding: var(--size-2-3) var(--size-4-3); /* 6px 12px */
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.omdc-code-collapse .omdc-collapse-trigger:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+/* The chevron is an Obsidian icon: getIcon() stamps `svg.svg-icon` on it
+ * (0,1,1), which would reset the size to --icon-size over a lone class
+ * (0,1,0). Scoping it under the trigger (0,3,0) wins without !important. */
+.omdc-code-collapse .omdc-collapse-trigger .omdc-collapse-chevron {
+  /* Larger than the 16px label it sits in — it is the button's whole glyph. */
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 150ms ease;
+}
+
+/* Chevron-down, rotating 180° while open (group-data-[state=open]:rotate-180). */
+.omdc-code-collapse--expanded .omdc-collapse-chevron {
+  transform: rotate(180deg);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Steps — numbered step-by-step list (::steps, Nuxt UI's Steps)
+ *
+ * One wrapper with a left guide line and a CSS counter; each step title
+ * (a heading of the configured level, classed by the renderer) draws its
+ * number in a circle over the line — Nuxt UI's `ms-4 border-s border-default
+ * ps-8 [counter-reset:step]` with the heading ::before as the circle.
+ * ════════════════════════════════════════════════════════════════════ */
+
+.omdc-steps {
+  margin: 1.25em 0 1.25em var(--size-4-4); /* ms-4 — room for the circles */
+  padding-left: 2rem; /* ps-8 */
+  border-left: 1px solid var(--background-modifier-border);
+  counter-reset: step;
+}
+
+.omdc-step-title {
+  position: relative;
+  counter-increment: step;
+}
+
+.omdc-step-title::before {
+  content: counter(step);
+  position: absolute;
+  left: -48.5px;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--background-secondary);
+  border-radius: 9999px;
+  /* ring-4 ring-bg — opens a gap in the guide line around the circle */
+  box-shadow: 0 0 0 4px var(--background-primary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * TableOfContents — floating `[TOC]` panel (Nuxt UI's <TableOfContents>)
+ *
+ * Mounted on the view wrapper that never scrolls (`.markdown-reading-view` /
+ * `.markdown-source-view`, given position:relative by the host class), so the
+ * panel stays pinned at the view's top-right corner while the note scrolls
+ * inside. Nuxt UI renders it flat in the page gutter; here it is a quiet card
+ * so it stays legible when the note runs under it. The rail trace, the accent
+ * segment and the accent-coloured links reproduce Nuxt UI's ContentToc
+ * `highlight` + `highlightVariant: "circuit"` look (ui.nuxt.com docs).
+ * ════════════════════════════════════════════════════════════════════ */
+
+.markdown-reading-view.omdc-toc-host,
+.markdown-source-view.omdc-toc-host {
+  position: relative;
+}
+
+.omdc-toc {
+  position: absolute;
+  top: var(--size-4-3);
+  inset-inline-end: var(--size-4-3);
+  z-index: var(--layer-cover);
+  display: flex;
+  flex-direction: column;
+  width: min(15rem, 32vw);
+  max-height: calc(100% - 2 * var(--size-4-3));
+  padding: var(--size-4-2);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.omdc-toc-title {
+  margin-bottom: var(--size-2-2);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.omdc-toc-nav {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.omdc-toc-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.omdc-toc-nav::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background-color: var(--background-modifier-border);
+}
+
+.omdc-toc-content {
+  position: relative;
+  min-height: 0;
+}
+
+/* The circuit rail — Nuxt UI's highlightVariant: "circuit". One absolutely
+ * positioned element shaped by an SVG-path mask (the trace runs straight
+ * along top-level rows and bends onto the indented column for nested rows).
+ * The neutral line and the accent segment share the mask; the segment slides
+ * via inline top/height measured from the rendered rows (see toc-dom.ts). */
+.omdc-toc-indicator {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  margin-inline-start: 0.625rem; /* ms-2.5 */
+  /* The mask viewBox is 12 units wide and drawn in real pixels, so the
+	 * element width matches it 1:1 (height comes from JS, also measured). */
+  width: 12px;
+  pointer-events: none;
+}
+
+[dir='rtl'] .omdc-toc-indicator {
+  transform: scaleX(-1);
+}
+
+.omdc-toc-indicator-line {
+  position: absolute;
+  inset: 0;
+  background-color: var(--background-modifier-border);
+}
+
+.omdc-toc-indicator-active {
+  position: absolute;
+  width: 100%;
+  top: 0;
+  height: 0;
+  background-color: var(--interactive-accent);
+  transition:
+    top 200ms ease-out,
+    height 200ms ease-out;
+}
+
+.omdc-toc-list,
+.omdc-toc-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.omdc-toc-list {
+  padding-inline-start: 1.625rem; /* ps-6.5 — clears the rail */
+}
+
+.omdc-toc-children {
+  margin-inline-start: 0.75rem; /* ms-3 per depth */
+}
+
+.omdc-toc-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  /* Rows are exactly 1.75rem (1.25rem line-height + 2×0.25rem) — the rail
+	 * math depends on it, so both values are fixed, not theme variables. */
+  padding: 0.25rem 0;
+  color: var(--text-muted);
+  font-size: 0.875rem; /* text-sm */
+  line-height: 1.25rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.omdc-toc-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.omdc-toc-link:hover {
+  color: var(--text-normal);
+}
+
+.omdc-toc-link--active,
+.omdc-toc-link--active:hover {
+  color: var(--interactive-accent);
+}
+
+/* Hide on narrow screens — the panel would cover the note it navigates. */
+@media (max-width: 700px) {
+  .omdc-toc {
+    display: none;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Responsive — on narrow screens (mobile), stack the tree above the code.
+ * ════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 600px) {
+  .omdc-code-tree {
+    flex-direction: column;
+    max-height: none; /* cap the panes instead, not the stacked widget */
+  }
+  .omdc-tree {
+    width: 100%;
+    max-width: none;
+    max-height: 10em;
+    border-right: none;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+  .omdc-tree-view {
+    max-height: var(--omdc-max-height);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Print — hide interactive affordances when exporting.
+ * ════════════════════════════════════════════════════════════════════ */
+
+@media print {
+  .omdc-copy-button,
+  .omdc-collapse-footer,
+  .omdc-toc {
+    display: none;
+  }
+  /* A collapsed preview prints in full. */
+  .omdc-code-collapse {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .omdc-collapse-body > pre.omdc-code-block {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+ * Live Preview (CodeMirror 6) — per-line decorations & widgets
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* Line highlight on a CM6 line — neutral band (Nuxt UI style). */
+.cm-line.omdc-line-highlighted {
+  background-color: color-mix(
+    in srgb,
+    var(--background-modifier-border) 55%,
+    transparent
+  );
+}
+
+/* Diff on a CM6 line (VitePress // [!code --] / [!code ++], and diff lang). */
+.cm-line.omdc-diff-add {
+  background-color: rgba(46, 160, 67, 0.16);
+}
+.cm-line.omdc-diff-del {
+  background-color: rgba(248, 81, 73, 0.16);
+}
+
+/* The sign of a marked line is an inline widget, coloured by the shared
+ * `.omdc-diff-sign` rules above. `diff` code keeps the sign in its own text
+ * and gets no widget, so it never shows two. With line numbers on, the sign
+ * sits in the gap after the divider: the number's margin hands it its room,
+ * so the code of a diff line starts exactly where every other line's does. */
+.cm-line.omdc-diff-marked[data-omdc-line]::before {
+  margin-right: 0.3em;
+}
+
+.cm-line[data-omdc-line] > .omdc-diff-sign {
+  margin-right: 0.45em;
+}
+.theme-dark .cm-line.omdc-diff-add {
+  background-color: rgba(46, 160, 67, 0.22);
+}
+.theme-dark .cm-line.omdc-diff-del {
+  background-color: rgba(248, 81, 73, 0.22);
+}
+
+/* VitePress line markers on a CM6 line. */
+.cm-line.omdc-line-error {
+  background-color: rgba(248, 81, 73, 0.2);
+}
+.cm-line.omdc-line-warning {
+  background-color: rgba(245, 158, 11, 0.2);
+}
+.theme-dark .cm-line.omdc-line-error {
+  background-color: rgba(248, 81, 73, 0.26);
+}
+.theme-dark .cm-line.omdc-line-warning {
+  background-color: rgba(245, 158, 11, 0.26);
+}
+.cm-line.omdc-line-dimmed {
+  opacity: 0.4;
+  filter: grayscale(0.4);
+}
+
+/* Line numbers via data-omdc-line attribute on the .cm-line — the same
+ * gutter (digits-wide, divider on the right) as Reading View. The marked
+ * diff lines above narrow this gap to make room for their sign. */
+.cm-line[data-omdc-line]::before {
+  content: attr(data-omdc-line);
+  display: inline-block;
+  min-width: calc(var(--omdc-gutter-digits, 2) * 1ch);
+  padding-right: 0.75em;
+  margin-right: 1.75em;
+  text-align: right;
+  border-right: 1px solid var(--background-modifier-border);
+  color: var(--text-faint);
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The `[TOC]` marker line stays editable in Live Preview; the panel replaces
+ * it visually, so the source text is just dimmed (Reading View hides it). */
+.cm-line.omdc-toc-marker-line {
+  opacity: 0.45;
+}

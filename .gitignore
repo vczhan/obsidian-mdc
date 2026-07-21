@@ -1,0 +1,25 @@
+# Build output
+main.js
+*.js.map
+
+# Dependencies
+node_modules/
+
+# IDE
+.idea/
+.vscode/
+.zcode/
+*.swp
+*.swo
+.DS_Store
+
+# Logs
+*.log
+npm-debug.log*
+
+# Lockfiles (keep package-lock if present, ignore others)
+yarn.lock
+pnpm-lock.yaml
+
+# Obsidian
+data.json

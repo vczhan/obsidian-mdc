@@ -1,0 +1,10 @@
+{
+	"id": "obsidian-mdc",
+	"name": "obsidian-mdc",
+	"version": "0.1.0",
+	"minAppVersion": "1.4.0",
+	"description": "Enhance Markdown code blocks with comark/Nuxt Content syntax: CodeGroup, CodeTree, filenames, line highlighting, line numbers, diff, and more.",
+	"author": "vczhan",
+	"authorUrl": "https://github.com/vczhan",
+	"isDesktopOnly": true
+}
